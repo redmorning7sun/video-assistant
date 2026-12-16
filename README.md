@@ -1,8 +1,12 @@
 # Lumora · 流光
 
-**AI 视频总结助手**
+**AI 视频总结助手 · AI Video Summarizer**
+
+**简体中文** · [English](./README.en.md)
 
 给 AI 一个视频链接或本地文件，让它帮你总结重点、找出值得剪的片段，并对照原声和画面检查字幕。每个关键片段都可以标出时间，方便你回到原片复查。
+
+Give Lumora a video link or a local file to get a summary, find clips worth sharing with start and end times, and check captions against the audio and on-screen text.
 
 ## 创作者可以直接这样问
 
@@ -22,7 +26,7 @@ Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-as
 
 ## 核心能力与升级亮点
 
-- **全媒体智能分流，不挑格式与来源**：
+- **按音视频轨道选择处理方式**：
   - 支持在线链接（通过 `yt-dlp`）、本地视频/GIF（`.mp4/.mkv/.webm/.avi/.flv/.mov/.gif`）、`file://` 路径、以及纯音频（`.mp3/.wav/.m4a/.flac/.ogg/.aac`，自动识别并忽略音频自带的专辑封面图片）。
   - 自动按轨道路由：**纯音频**只走字幕/ASR 并跳过画面步骤；**无声视频/GIF**自动跳过 ASR 并照常完成画面抽帧与文字识别（`< 5` 秒短循环片段也正常出图）。
 - **多源原生字幕 + 时间轴精确对齐**：
@@ -37,7 +41,7 @@ Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-as
 - **分级关键帧取证与内置兜底**：
   - 自动生成 9 帧速览图（`quick.jpg`）、硬字幕采样图（`subs_sample.jpg`）、分段关键帧总览（`overview_*.jpg`）与单帧原图（`frames_dir`）。
   - 支持集成独立的关键帧提取工具 [video-understanding](https://github.com/ztough926/video-understanding)；若无网络或外部环境不可用，自动降级为内置 FFmpeg 均匀抽帧并标注 `keyframes_mode: "ffmpeg_fallback"`。
-- **并发安全、防碰撞与隐私洁净**：
+- **输出目录与隐私保护**：
   - 输出目录基于**完整来源（保留 `?v=`、`?p=` 等参数）+ 分集编号 + 起止时间**计算 8 位哈希后缀，降低重名风险；同目录写入加锁，`status.json` / `manifest.json` 全程原子替换。
   - 日志、状态与清单自动遮蔽 URL 凭据与敏感参数；个人兴趣配置（`references/interests.md`）与 `.env` 已写入 `.gitignore`，分享输出前请检查是否含有个人信息。
 
@@ -45,7 +49,7 @@ Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-as
 
 ## 选择回答方式
 
-- **默认观看模式（日常主力）**：你让 Agent 看视频、找案例、学习做法、复现操作或确认某一幕时，Agent 按 `SKILL.md` 完成音画核对后**直接输出结论或推进工作**，不生成多余报告。
+- **默认观看模式**：你让 Agent 看视频、找案例、学习做法、复现操作或确认某一幕时，Agent 按 `SKILL.md` 完成音画核对后**直接输出结论或推进工作**，不生成多余报告。
 - **分析模式（按需触发）**：仅当你明确说“分析视频”或指定产出文档时，才按 [references/report-templates.md](references/report-templates.md) 在输出目录生成《速览.md》《知识摘要.md》或《总结.md》。
 
 ---
@@ -55,7 +59,8 @@ Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-as
 ```text
 video-assistant/
 ├── SKILL.md                          # Agent 观看与音画核对核心工作流
-├── README.md                         # 项目说明、安装部署与参数指南
+├── README.md                         # 中文介绍、安装与使用指南
+├── README.en.md                      # English overview and setup guide
 ├── LICENSE                           # MIT 开源协议
 ├── references/
 │   ├── report-templates.md           # 分析模式专用 Markdown 报告模板
@@ -89,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync-skill.ps1
 ### 2. 基础运行环境
 
 - **必需**：**Python 3.11+**（支持 3.11–3.15）、**FFmpeg / FFprobe**、**Git**；处理在线链接需要 **yt-dlp**。
-- **可选（本地语音转写）**：包含 `faster-whisper` 的虚拟环境（默认按序查找 `VIDEO_ASSISTANT_ASR_PYTHON` → `~/.cache/video-assistant/whisperx-venv` → 旧版 `~/.cache/watch/whisperx-venv`）。若缺失但视频自带原生字幕/硬字幕，仍可处理非音频主需求或提示配置。
+- **处理含音轨的媒体时必需**：包含 `faster-whisper` 的虚拟环境（默认按序查找 `VIDEO_ASSISTANT_ASR_PYTHON` → `~/.cache/video-assistant/whisperx-venv` → 旧版 `~/.cache/watch/whisperx-venv`）。当前主分支即使找到原生字幕，也会对音轨进行转写。无声视频和 GIF 可跳过这一步。
 - **可选（本地硬字幕 OCR）**：包含 `rapidocr_onnxruntime` 的独立虚拟环境（默认按序查找 `VIDEO_ASSISTANT_OCR_PYTHON` → `~/.cache/video-assistant/ocr-venv` → 旧版 `~/.cache/video-brief/ocr-venv`）；缺失时自动跳过硬字幕对照，仅导出静态采样图。
 
 ### 3. 向后兼容配置（可选 `.env`）

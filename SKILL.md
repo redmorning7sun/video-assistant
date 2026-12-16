@@ -1,11 +1,15 @@
 ---
 name: video-assistant
-description: 看视频助手：默认用于 Agent 观看和理解任意视频或音频（在线链接、本地视频、竖屏短视频、静音录像、播客音频）、找案例、学习设计、复现操作和核实细节。明确要求分析视频时，才按模板交付报告文档。
+description: 让 AI 学会看视频 · Teach AI to Watch Videos. Inspect video frames, listen to audio, compare captions, and trace tutorial steps with timestamps. 看视频、听音频，结合画面和字幕回答问题、学习操作、核对代码与公式，也可按需总结。
 ---
 
-# 看视频助手（video-assistant）：帮 Agent 真正看懂任何视频与音频
+# 让 AI 学会看视频
 
-**核心定位**：这是给 Agent 用的“眼睛和耳朵”——把**在线链接或任意本地媒体**（横屏/竖屏视频、手机旋转录像、无声录屏、GIF 动图、纯音频播客、多语言/加密外链等）的声音、原生字幕、画面硬字幕 OCR 和关键帧原图转成可核对的证据，直接服务于当前任务（回答问题、复现操作、学习设计/审美、核对代码或公式细节等），而不是默认写给人类看的分析报告。
+**Teach AI to Watch Videos**
+
+按用户使用的语言回答。先确认素材是否可访问，说明实际检查过的范围。根据任务对照原声、转写、字幕和关键帧，标出原片时间。只拿到标题或简介时，不把推测写成视频内容。
+
+Respond in the user's language. Use original timestamps, identify what you could inspect, and distinguish narration from visible evidence. For English reports, translate headings and use English filenames. Provide files only on request.
 
 **模式区分**：
 - **默认观看模式**：用户让你看视频、听音频、找案例、学习、复现、回答具体问题或仅提供链接/文件时，完成第 1–4 步音画核对后，直接把看到、听到的结论应用到任务或回答中。**不要自动生成、提及或链接任何 Markdown 报告**，进度消息也不要预告报告。

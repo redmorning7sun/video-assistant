@@ -1,4 +1,4 @@
-# Sync video-assistant skill files into local ~/.agents/skills and ~/.codex/skills
+# Sync Teach AI to Watch Videos (video-assistant) files into local ~/.agents/skills and ~/.codex/skills
 param(
     [string]$TargetDir = (Join-Path $env:USERPROFILE '.agents\skills\video-assistant'),
     [string]$LegacyDir = (Join-Path $env:USERPROFILE '.agents\skills\video-brief'),
@@ -11,8 +11,10 @@ New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir 'scripts') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir 'references') | Out-Null
 
+New-Item -ItemType Directory -Force -Path (Join-Path $TargetDir 'agents') | Out-Null
+
 # Copy core skill instructions and sanitized templates
-foreach ($rel in @('SKILL.md', 'LICENSE', 'references\report-templates.md', 'references\interests.example.md')) {
+foreach ($rel in @('SKILL.md', 'LICENSE', 'agents\openai.yaml', 'references\report-templates.md', 'references\interests.example.md')) {
     $src = Join-Path $repoRoot $rel
     if (Test-Path -LiteralPath $src) {
         Copy-Item -LiteralPath $src -Destination (Join-Path $TargetDir $rel) -Force
@@ -50,4 +52,4 @@ if ($LinkCodex) {
     Write-Output "Codex link ready: $codexLink -> $TargetDir"
 }
 
-Write-Output "Synced skill to $TargetDir"
+Write-Output "Teach AI to Watch Videos installed at $TargetDir"

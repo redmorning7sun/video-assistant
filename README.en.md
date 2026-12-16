@@ -1,33 +1,51 @@
-# Lumora · 流光
+# Teach AI to Watch Videos
 
-**AI Video Summarizer · AI 视频总结助手**
+**让 AI 学会看视频**
 
 [简体中文](./README.md) · **English**
 
-Give Lumora a video link or a local file to get a summary, find clips worth sharing with start and end times, and check captions against the audio and on-screen text.
+Give your AI a video. It can compare frames, audio, and captions to answer questions, reconstruct a demonstration, and show you where to look in the original.
 
-给 AI 一个视频链接或本地文件，让它帮你总结重点、找出值得剪的片段，并对照原声和画面检查字幕。
+给 AI 一段视频，让它对照画面、原声和字幕，回答具体问题、还原操作步骤，并标出证据出现的时间。
 
 ## Try these prompts
 
 | Task | What to ask |
 | --- | --- |
-| Cut a short video | Pick three moments from this interview that would work as short clips. Give me the start and end times, the opening line, and why you chose each one. |
-| Write a video description | Summarize this episode in 50 words, then list chapter titles with timestamps. |
+| Inspect a silent recording | What changed on screen when the setting took effect? Flag any clicks you can only infer. |
+| Learn from a tutorial | Turn the demonstration into steps I can follow. Include timestamps, button labels, and expected results. |
 | Check captions | Compare the captions with the narration and the specs on screen. Flag any product names, numbers, or units that might be wrong. |
 
-Lumora is an open-source skill for AI assistants such as Codex. After installation, type `$video-assistant` and include your request and media. It works with accessible links from Bilibili, YouTube, and other supported sites, as well as local videos, silent screen recordings, GIFs, and audio files.
+This is an open-source skill for AI assistants such as Codex. After installation, type `$video-assistant` and include your request and media. It works with accessible links from Bilibili, YouTube, and other supported sites, as well as local videos, silent screen recordings, GIFs, and audio files.
 
 [Installation](#installation) · [Command examples](#command-examples) · [Follow the v2.1 release candidate](https://github.com/redmorning7sun/video-assistant/pull/1)
 
-> The main branch compares speech, captions, and frames. The v2.1 release candidate adds extra frames around scene changes, optional cache reuse, and a workflow for checking claims against external sources.
+## Six modes in the v2.1 release candidate
+
+[Try the candidate](https://github.com/redmorning7sun/video-assistant/tree/codex/video-evidence-v2-1). These options require the candidate branch. The installation instructions below install main.
+
+```sh
+git clone --branch codex/video-evidence-v2-1 --single-branch https://github.com/redmorning7sun/video-assistant.git video-assistant-rc
+cd video-assistant-rc
+```
+
+| Mode | Example request |
+| --- | --- |
+| quick | Tell me whether this episode is worth watching. |
+| watch | Summarize the video with timestamps. |
+| deep | Inspect the screen before and after each scene change. |
+| verify | Compare the speaker’s claims with primary sources. |
+| learn | Walk me through the proof on the board and give me a practice problem. |
+| reproduce | List the steps, prerequisites, and expected results. |
+
+Pass `-Mode deep -Reuse` to the Windows launcher or `--mode deep --reuse` to the Python entry point. Quick mode skips transcription when native captions exist. The last four modes sample up to 72 extra frames around scene changes. Reuse is opt-in and expires after one hour for online sources. External verification and desktop actions depend on the assistant’s tools and permissions.
 
 ## How it works
 
-- **Media handling.** Lumora uses `yt-dlp` for online sources. Local inputs include MP4, MKV, WebM, AVI, FLV, MOV, GIF, MP3, WAV, M4A, FLAC, OGG, AAC, and `file://` paths. Audio-only files skip frame extraction, even if they contain cover art. Silent videos and GIFs skip transcription.
-- **Caption timing.** Lumora reads matching SRT, ASS, and VTT files, embedded text tracks, and manual or automatic platform captions. When you select a clip with `--start` and `--end`, add `source_offset_seconds` from `manifest.json` to a clip timestamp to find the same moment in the original.
-- **Speech recognition.** The default `--lang auto` records the detected language and confidence. Lumora retries nearby low-confidence or repetitive passages together and logs revisions in `revisions.json`. Use `recheck` with a glossary to revisit selected passages.
-- **Captions burned into the image.** Optical character recognition (OCR) reads text directly from frames and flags mismatches with the transcript. Lumora accounts for rotation and samples several regions. Set `--subtitle-region` to `auto`, `top`, `middle`, `bottom`, or `full`.
+- **Media handling.** The skill uses `yt-dlp` for online sources. Local inputs include MP4, MKV, WebM, AVI, FLV, MOV, GIF, MP3, WAV, M4A, FLAC, OGG, AAC, and `file://` paths. Audio-only files skip frame extraction, even if they contain cover art. Silent videos and GIFs skip transcription.
+- **Caption timing.** The skill reads matching SRT, ASS, and VTT files, embedded text tracks, and manual or automatic platform captions. When you select a clip with `--start` and `--end`, add `source_offset_seconds` from `manifest.json` to a clip timestamp to find the same moment in the original.
+- **Speech recognition.** The default `--lang auto` records the detected language and confidence. The skill retries nearby low-confidence or repetitive passages together and logs revisions in `revisions.json`. Use `recheck` with a glossary to revisit selected passages.
+- **Captions burned into the image.** Optical character recognition (OCR) reads text directly from frames and flags mismatches with the transcript. The skill accounts for rotation and samples several regions. Set `--subtitle-region` to `auto`, `top`, `middle`, `bottom`, or `full`.
 - **Frame previews.** Start with the nine-frame grid in `quick.jpg`, caption samples in `subs_sample.jpg`, or section previews in `overview_*.jpg`. The manifest points to individual frames via `frames_dir`. If [video-understanding](https://github.com/ztough926/video-understanding) is unavailable, FFmpeg samples frames at regular intervals and the manifest records `ffmpeg_fallback`.
 - **Output and privacy.** Folder names include a short hash of the source, playlist item, and clip boundaries. A folder lock prevents simultaneous writes. Logs and manifests redact URL credentials and sensitive parameters. Git ignores `references/interests.md` and `.env`. Review generated files before sharing them.
 
@@ -41,7 +59,7 @@ Lumora is an open-source skill for AI assistants such as Codex. After installati
 
 | Path | Purpose |
 | --- | --- |
-| [SKILL.md](./SKILL.md) | Instructions for the AI assistant |
+| [SKILL.md](./SKILL.md) · [agents/openai.yaml](./agents/openai.yaml) | Assistant instructions and Codex display name |
 | [references/](./references/) | Report templates and a sample preferences file. Copy `interests.example.md` to `interests.md` for local preferences. |
 | [scripts/run.ps1](./scripts/run.ps1) | Windows background launcher |
 | [scripts/prepare.py](./scripts/prepare.py) | Media inspection, downloads, clipping, frame extraction, and targeted review |
@@ -53,6 +71,8 @@ Lumora is an open-source skill for AI assistants such as Codex. After installati
 | [LICENSE](./LICENSE) | MIT license |
 
 ## Installation
+
+**Why does the name `video-assistant` still appear?** The display name is “Teach AI to Watch Videos”. The repository URL, `$video-assistant` command, installation paths, and environment variables stay the same so existing setups keep working. Older releases used the name Video Assistant.
 
 ### 1. Clone and install with Windows PowerShell
 
@@ -72,7 +92,7 @@ The sync script copies the skill to `~\.agents\skills\video-assistant` and creat
 
 ### 3. Optional configuration
 
-Lumora checks the following files in order. Existing environment variables take precedence.
+The skill checks the following files in order. Existing environment variables take precedence.
 
 1. `$env:VIDEO_ASSISTANT_HOME\.env`
 2. `~\.config\video-assistant\.env`

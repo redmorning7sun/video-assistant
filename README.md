@@ -1,51 +1,59 @@
-# Lumora · 流光
+# 让 AI 学会看视频
 
-**AI 视频总结助手 · AI Video Summarizer**
+**Teach AI to Watch Videos**
 
 **简体中文** · [English](./README.en.md)
 
-给 AI 一个视频链接或本地文件，让它帮你总结重点、找出值得剪的片段，并对照原声和画面检查字幕。每个关键片段都可以标出时间，方便你回到原片复查。
+给 AI 一段视频，让它对照画面、原声和字幕，回答具体问题、还原操作步骤，并标出证据出现的时间。
 
-Give Lumora a video link or a local file to get a summary, find clips worth sharing with start and end times, and check captions against the audio and on-screen text.
+Give your AI a video. It can compare frames, audio, and captions to answer questions, reconstruct a demonstration, and show you where to look in the original.
 
 ## 创作者可以直接这样问
 
 | 你在做什么 | 试着这样说 |
 | --- | --- |
-| 剪短视频 | 找出这段访谈里最适合剪成短视频的 3 段，列出起止时间、开场原话和推荐理由。 |
-| 写视频简介 | 用 100 字概括这期内容，再按时间列出章节标题。 |
+| 看无声录屏 | 找出设置生效前后发生了什么变化。截图里看不清的点击动作请标为推测。 |
+| 学教程 | 把演示拆成我能照做的步骤，逐步标出时间、按钮名称和预期结果。 |
 | 校对字幕 | 对照口播和屏幕上的参数表，标出字幕里可能写错的产品名、数字和单位。 |
 
-Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-assistant` 调用，附上你的要求和素材即可。支持可访问的 B 站、YouTube 等平台链接，也能处理本地视频、无声录屏、GIF 和音频。
+这是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-assistant` 调用，附上你的要求和素材即可。支持可访问的 B 站、YouTube 等平台链接，也能处理本地视频、无声录屏、GIF 和音频。
 
 [安装指南](#安装与环境依赖) · [命令示例](#常用命令示例) · [查看 v2.1 候选版的开发进度](https://github.com/redmorning7sun/video-assistant/pull/1)
 
-> 当前主分支支持对照原声、字幕和画面。动态场景补帧、缓存复用和外部事实核查流程仍在 v2.1 候选版中。
+## v2.1 候选版的六种模式
+
+[试用候选版](https://github.com/redmorning7sun/video-assistant/tree/codex/video-evidence-v2-1)。以下模式参数仅适用于候选分支。下方常规安装步骤安装的是主分支。
+
+```sh
+git clone --branch codex/video-evidence-v2-1 --single-branch https://github.com/redmorning7sun/video-assistant.git video-assistant-rc
+cd video-assistant-rc
+```
+
+| 模式 | 你可以这样问 |
+| --- | --- |
+| quick | 快速看看这期值不值得看。 |
+| watch | 总结这期内容，标注关键时间。 |
+| deep | 逐段检查录屏，找画面变化前后的细节。 |
+| verify | 对照原话和外部来源，核查这几条消息。 |
+| learn | 按板书解释证明，再给我一道练习。 |
+| reproduce | 还原操作步骤，列出前提和验收条件。 |
+
+在 Windows 启动器中传 `-Mode deep -Reuse`，或在 Python 入口传 `--mode deep --reuse`。quick 有原生字幕时跳过转写。后四种模式按场景变化最多补取 72 帧。缓存需要显式开启，在线素材最多复用一小时。联网核查和操作执行由具备相应能力与授权的 AI 助手完成。
 
 ---
 
-## 核心能力与升级亮点
+## 它怎样检查视频
 
-- **按音视频轨道选择处理方式**：
-  - 支持在线链接（通过 `yt-dlp`）、本地视频/GIF（`.mp4/.mkv/.webm/.avi/.flv/.mov/.gif`）、`file://` 路径、以及纯音频（`.mp3/.wav/.m4a/.flac/.ogg/.aac`，自动识别并忽略音频自带的专辑封面图片）。
-  - 自动按轨道路由：**纯音频**只走字幕/ASR 并跳过画面步骤；**无声视频/GIF**自动跳过 ASR 并照常完成画面抽帧与文字识别（`< 5` 秒短循环片段也正常出图）。
-- **多源原生字幕 + 时间轴精确对齐**：
-  - 自动发现本地同目录外挂字幕（`.srt` / `.ass` / `.vtt`）、视频容器内嵌文本字幕轨，以及平台人工/自动字幕。
-  - 所有来源统一解析清洗，裁剪局部片段（`--start` / `--end`）时**精准减去一次偏移**，保证字幕、语音转写与准备好的 `video.mp4` 时间轴严格对齐；并在 `manifest.json` 保留精确的 `source_offset_seconds`。
-- **多语言自动语音识别与术语重转**：
-  - 默认 `--lang auto` 自动识别视频语种（中/英/日/韩及多语种），记录检测语言与置信度；非中日韩语种自动按空格拼词，中文自动繁转简。
-  - 自动合并相邻 `?低置信` / `?疑似循环` 片段重转（保留 `revisions.json`），支持 `recheck` 按窗口极速局部重转（不解码整段长视频）。
-- **横竖屏自适应硬字幕 OCR 对照**：
-  - 自动读取视频旋转元数据（手机 90°/270° 竖拍不再裁歪），支持 `--subtitle-region auto|top|middle|bottom|full`。
-  - `auto` 模式先在底部、中下部、顶部 3 处自适应探测字幕区域，再与语音转写逐段交叉比对，标出 `?与字幕不符` 与差异字词。
-- **分级关键帧取证与内置兜底**：
-  - 自动生成 9 帧速览图（`quick.jpg`）、硬字幕采样图（`subs_sample.jpg`）、分段关键帧总览（`overview_*.jpg`）与单帧原图（`frames_dir`）。
-  - 支持集成独立的关键帧提取工具 [video-understanding](https://github.com/ztough926/video-understanding)；若无网络或外部环境不可用，自动降级为内置 FFmpeg 均匀抽帧并标注 `keyframes_mode: "ffmpeg_fallback"`。
-- **输出目录与隐私保护**：
-  - 输出目录基于**完整来源（保留 `?v=`、`?p=` 等参数）+ 分集编号 + 起止时间**计算 8 位哈希后缀，降低重名风险；同目录写入加锁，`status.json` / `manifest.json` 全程原子替换。
-  - 日志、状态与清单自动遮蔽 URL 凭据与敏感参数；个人兴趣配置（`references/interests.md`）与 `.env` 已写入 `.gitignore`，分享输出前请检查是否含有个人信息。
+| 你关心的问题 | AI 会怎么检查 |
+| --- | --- |
+| 一句话出现在第几分钟？ | 对齐语音转写、外挂字幕、内嵌字幕和平台字幕。剪过的片段可以通过 `source_offset_seconds` 换算回原片时间。 |
+| 字幕里的人名或数字对吗？ | 对低置信度的语音片段重新转写，用 OCR 读取画面上的字幕，把不一致的地方标出来供你复查。 |
+| 无声演示里点了哪里？ | 提取九格预览图和分段关键帧，便于回看操作前后的界面。快速闪过的细节仍需局部回看。 |
+| 能处理播客和竖屏视频吗？ | 纯音频跳过抽帧，静音录像跳过转写。竖屏视频会根据旋转信息调整字幕采样区域。 |
 
----
+**查看结果**　先看 `quick.jpg` 和 `transcript.txt`，再用 `manifest.json` 定位字幕、原图和需要复查的段落。若 [关键帧提取工具](https://github.com/ztough926/video-understanding) 不可用，脚本会改用 FFmpeg 均匀抽帧。
+
+**分享前**　日志会遮蔽部分敏感参数，但画面、字幕和转写可能包含私人信息。请先检查输出内容，保留本机的 `.env` 和 `references/interests.md`。
 
 ## 选择回答方式
 
@@ -54,32 +62,18 @@ Lumora 是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-as
 
 ---
 
-## 目录结构
+## 项目文件
 
-```text
-video-assistant/
-├── SKILL.md                          # Agent 观看与音画核对核心工作流
-├── README.md                         # 中文介绍、安装与使用指南
-├── README.en.md                      # English overview and setup guide
-├── LICENSE                           # MIT 开源协议
-├── references/
-│   ├── report-templates.md           # 分析模式专用 Markdown 报告模板
-│   └── interests.example.md          # 个人兴趣背景模板（复制为 interests.md 使用，默认忽略入库）
-├── scripts/
-│   ├── run.ps1                       # Windows 后台启动器（自动定位 Python 3.11+、限核低优先运行）
-│   ├── prepare.py                    # 主流水线（探测、下载、裁剪、音画分流、抽帧、recheck/strips/subs-ocr）
-│   ├── subtitles.py                  # 全源字幕收集与时间轴转换模块（外挂/内嵌/平台 + SRT/ASS/VTT）
-│   ├── asr.py                        # faster-whisper 本地 CPU 多语言与按窗切片转写
-│   ├── ocr_subs.py                   # RapidOCR 自适应横竖屏/旋转硬字幕探测与进程回收
-│   ├── sync-skill.ps1                # 一键同步技能到 ~/.agents/skills 与 ~/.codex/skills
-│   └── verify.py                     # 离线全量语法检查与单元测试运行器
-└── tests/
-    └── test_pipeline.py              # 覆盖全媒体分流、字幕、OCR几何、防碰撞与隐私脱敏的单元测试
-```
-
----
+| 文件 | 用途 |
+| --- | --- |
+| [SKILL.md](./SKILL.md) · [agents/openai.yaml](./agents/openai.yaml) | 助手使用说明与 Codex 显示名称 |
+| [references/](./references/) | 报告模板和个人偏好示例 |
+| [scripts/](./scripts/) | 启动、转写、字幕、抽帧、安装与检查工具 |
+| [tests/](./tests/) · [LICENSE](./LICENSE) | 离线测试与 MIT 许可证 |
 
 ## 安装与环境依赖
+
+**为什么还有 `video-assistant`？** “让 AI 学会看视频”是项目显示名称。仓库地址、调用命令 `$video-assistant`、安装目录和环境变量继续沿用原标识，已有配置无需迁移。旧版发布记录中的“看视频助手”也是这个项目。
 
 ### 1. 克隆并同步技能（Windows PowerShell）
 

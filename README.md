@@ -131,3 +131,24 @@ python scripts\prepare.py strips "<out_dir>" --times "0:41,2:10,3:55"
 ```powershell
 python scripts\verify.py
 ```
+
+## 六种观看模式与证据引用
+
+保留默认 watch。完整模式说明和笔记格式见 [SKILL.md](SKILL.md)。可直接对 Agent 说“快速看一下”“核查产品发布时间”“带我学这个证明”或“复现视频里的操作”。本地脚本负责准备证据，推理、联网核查和操作验收由运行技能的 Agent 完成。
+
+```powershell
+.\scripts\run.ps1 -Source ".\lesson.mp4" -Mode learn -Profile math -Reuse
+```
+
+```bash
+python3 scripts/prepare.py lesson.mp4 --mode learn --profile math --reuse
+python3 scripts/report.py --template OUT
+# 按 SKILL.md 填写 OUT/notes.json 后，验证并输出笔记
+python3 scripts/report.py OUT
+```
+
+- `quick` 使用九格图，有原生字幕时跳过语音识别。无字幕时仍会转写音频。快速模式不运行二次转写、硬字幕识别和完整关键帧提取。
+- `deep / verify / learn / reproduce` 增加 FFmpeg 低分辨率逐帧场景检测。全片划分 24 个区间，每区间选最明显的切换，并尝试补取前 120 毫秒、切换点和后 180 毫秒的画面。最多额外 72 帧，检测失败保留原有关键帧。小范围鼠标动作、渐变或密集切换仍可能漏掉。
+- `--profile auto` 通过标题和前 12 段转写的关键词选择分析重点。可指定 math、code、software、news、research、review、documentary、general。manifest 的 analysis 提供原片时间窗口。evidence.json 记录讲解、字幕和图片的引用编号。
+- `--reuse` 显式开启缓存复用。按来源、片段、分集、模式、语言、模型等校验，并检查本地素材、外挂字幕和输出文件的大小及修改时间。远程缓存最多复用一小时。原链接更新、账号或处理环境变化时去掉该参数强制刷新。自定义 --out 请为不同任务使用独立目录。
+- `scripts/report.py` 支持多个输出目录汇编笔记，检查证据摘要、编号、来源日期与结论约束。它不会自行联网、判断链接内容或操作桌面。旧版输出需要重新准备素材才能使用证据索引。

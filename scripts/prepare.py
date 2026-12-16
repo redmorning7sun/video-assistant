@@ -17,11 +17,11 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 from urllib.request import url2pathname
 
 if __package__:
-    from . import subtitles
+    from . import subtitles, workflow
     from .asr import load_settings, whisper_model
     from .ocr_subs import REGIONS, crop_filter, video_geometry
 else:
-    import subtitles
+    import subtitles, workflow
     from asr import load_settings, whisper_model
     from ocr_subs import REGIONS, crop_filter, video_geometry
 
@@ -222,7 +222,10 @@ def probe(path):
         return safe_duration(s.get("duration")) or safe_duration(s.get("tags", {}).get("DURATION"))
 
     videos = [s for s in streams if real_video(s)]
-    tracks = [dict(index=s["index"], codec_name=s.get("codec_name"), language=s.get("tags", {}).get("language"),
+    # Negative AAC priming before a video starting at zero must not shift its subtitles.
+    keep_pts = bool(videos and videos[0].get("start_time") in ("0.000000", "0", 0)
+                    and str(data.get("format", {}).get("start_time", "")).startswith("-"))
+    tracks = [dict(index=s["index"], keep_pts=keep_pts, codec_name=s.get("codec_name"), language=s.get("tags", {}).get("language"),
                    title=s.get("tags", {}).get("title"), is_bitmap=s.get("codec_name") in subtitles.BITMAP)
               for s in streams if s.get("codec_type") == "subtitle"]
     length = safe_duration(data.get("format", {}).get("duration")) or max(map(duration, videos + audio), default=0.0)
@@ -531,7 +534,7 @@ def sample_times(duration, count, start=0.0):
     return [start + duration * (k + 0.5) / count for k in range(count)] if duration > 0 else [start]
 
 
-def grab(video, t, path, info, vf=None):
+def grab(video, t, path, info, vf=None, *, exact=False):
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", t, "-i", video,
            "-map", f"0:{info['video_index']}", "-frames:v", "1"]
     if vf:
@@ -539,6 +542,8 @@ def grab(video, t, path, info, vf=None):
     if path.suffix.lower() in {".jpg", ".jpeg"}:
         cmd += ["-pix_fmt", "yuvj420p", "-q:v", "2"]
     run([*cmd, path], timeout=60)
+    if exact:
+        return
     # A target within the last frame's display interval can lie after its PTS.
     if not path.is_file() or not path.stat().st_size:
         cmd[cmd.index("-ss") + 1] = max(0.0, t - 1)
@@ -793,6 +798,17 @@ def transcript_gaps(segs, duration, minimum_seconds=4.0):
 def prepare(args, out, tmp):
     start, end = seconds(args.start), seconds(args.end)
     offset = start or 0.0
+    key = workflow.signature(args, subtitles.sidecars, whisper_model())
+    if args.reuse:
+        hit = workflow.cached(out, key, args.is_url)
+        if hit:
+            path = out / "manifest.json"
+            hit.update(run_id=STATUS["run_id"], cache_hit=True)
+            atomic_json(path, hit)
+            set_status(out, "finished", done=True, ok=True, manifest=str(path),
+                       stages=hit["stages"], cache_hit=True)
+            print(path)
+            return
     warnings = []
     set_status(out, "meta")
     web = WebSource(args) if args.is_url else None
@@ -843,7 +859,9 @@ def prepare(args, out, tmp):
 
     data, segs = {}, []
     lang = args.lang
-    if info["has_audio"]:
+    quick = args.mode == "quick"
+    native_only = quick and native["cue_count"] > 0
+    if info["has_audio"] and not native_only:
         set_status(out, "transcribe")
         data = asr(video, tmp / "asr_full.json", meta, lang, audio_stream=info["default_audio_index"])
         if lang == "auto":
@@ -859,17 +877,26 @@ def prepare(args, out, tmp):
             warnings.append(f"已将 {converted} 段转写自动转成简体")
         write_transcript(out, segs)
     skip = "no_audio" if not info["has_audio"] or data.get("no_audio") else None
+    if native_only:
+        skip = "native_subtitles"
     step_done(out, "transcribe", skip)
     revisions = []
-    if not skip:
+    if not skip and not quick:
         set_status(out, "review")
         suspicious = [i for i, s in enumerate(segs) if s["flags"]]
         revisions = review(out, video, meta, lang, segs, suspicious, tmp, info)
-    step_done(out, "review", skip)
+    step_done(out, "review", skip or ("quick" if quick else None))
 
     sheets, parts = [], []
     mode = None
-    if info["has_video"]:
+    scenes = []
+    if info["has_video"] and quick:
+        hard = dict(status="skipped", reason="quick", region=args.subtitle_region)
+        step_done(out, "subtitles_ocr", "quick")
+        make_sheet(tmp, video, info, sample_times(duration, 9), out / "quick.jpg")
+        mode = "quick"
+        step_done(out, "frames")
+    elif info["has_video"]:
         set_status(out, "subtitles_ocr")
         try:
             hard = check_hard_subs(tmp, video, info, segs, lang, args.subtitle_region)
@@ -885,6 +912,17 @@ def prepare(args, out, tmp):
         set_status(out, "frames")
         make_sheet(tmp, video, info, sample_times(duration, 9), out / "quick.jpg")
         parts, mode = keyframes(video, out, info, args.chunk_min, tmp, warnings)
+        if args.mode in ("deep", "verify", "learn", "reproduce"):
+            try:
+                folder = out / "scenes" / STATUS["run_id"]
+                folder.mkdir(parents=True)
+                for i, t in enumerate(workflow.scene_times(video, info, duration, run)):
+                    frame = folder / f"{i:03}.jpg"
+                    grab(video, t, frame, info, exact=True)
+                    if frame.is_file() and frame.stat().st_size:
+                        scenes.append(dict(start=t, path=str(frame)))
+            except (OSError, RuntimeError, ValueError) as exc:
+                warnings.append(f"场景补帧未完成，保留基础关键帧。{redact(exc)}")
         step_done(out, "frames")
     else:
         hard = dict(hard_subs=None, status="skipped", reason="audio_only")
@@ -893,6 +931,9 @@ def prepare(args, out, tmp):
     write_transcript(out, segs)
     manifest = {
         "run_id": STATUS["run_id"],
+        "analysis": workflow.plan(args.mode, args.profile, meta.get("title"), segs, duration, offset),
+        "cache_hit": False, "prepared_at": time.time(), "cache_key": key,
+        "scene_frames": scenes,
         "stages": STATUS["stages"],
         "meta": str(out / "meta.json"),
         "title": meta.get("title"),
@@ -920,7 +961,7 @@ def prepare(args, out, tmp):
         "revisions": str(out / "revisions.json") if revisions else None,
         "native_subtitles": native,
         "hard_subtitles": hard,
-        "subs_sample": str(out / "subs_sample.jpg") if info["has_video"] else None,
+        "subs_sample": str(out / "subs_sample.jpg") if info["has_video"] and not quick else None,
         "subs_check": sheets,
         "quick_view": str(out / "quick.jpg") if info["has_video"] else None,
         "frame_parts": parts,
@@ -928,10 +969,23 @@ def prepare(args, out, tmp):
         "warnings": warnings,
         "out_dir": str(out),
     }
+    index_evidence(out, manifest, segs)
     path = out / "manifest.json"
     atomic_json(path, manifest)
     set_status(out, "finished", done=True, ok=True, manifest=str(path))
     print(path)
+
+
+def index_evidence(out, manifest, segs):
+    tracks = json.loads((out / "subtitles.json").read_text(encoding="utf-8"))["tracks"]
+    frames = list(manifest["scene_frames"])
+    if manifest["quick_view"]:
+        frames.extend(dict(start=t, path=manifest["quick_view"], text=f"速览图第 {n} 格（采样目标）")
+                      for n, t in enumerate(sample_times(manifest["duration_seconds"], 9), 1))
+    rows = workflow.evidence(segs, tracks, frames, manifest["source_offset_seconds"])
+    atomic_json(out / "evidence.json", rows)
+    manifest["evidence"] = str(out / "evidence.json")
+    manifest["inventory"] = workflow.inventory(manifest)
 
 
 def revisit(args, out, tmp):
@@ -972,6 +1026,8 @@ def revisit(args, out, tmp):
         print(json.dumps(hard, ensure_ascii=False))
     write_transcript(out, segs)
     manifest["suspicious_segments"] = [i for i, s in enumerate(segs) if s.get("flags")]
+    if "analysis" in manifest:
+        index_evidence(out, manifest, segs)
     atomic_json(out / "manifest.json", manifest)
 
 
@@ -991,6 +1047,9 @@ def parse_args():
     else:
         ap.set_defaults(cmd="prepare")
         ap.add_argument("source")
+        ap.add_argument("--mode", choices=workflow.MODES, default="watch")
+        ap.add_argument("--profile", choices=["auto", *workflow.PROFILES], default="auto")
+        ap.add_argument("--reuse", action="store_true")
         ap.add_argument("--start")
         ap.add_argument("--end")
         ap.add_argument("--out")
@@ -1017,6 +1076,8 @@ def main():
             raise ValueError("--chunk-min 和 --playlist-item 必须为正整数")
         out = (Path(unquote_arg(args.out)).expanduser() if args.out else
                default_out(args.source, args.is_url, start, end, args.playlist_item)).resolve()
+        if not args.out and (args.mode != "watch" or args.profile != "auto"):
+            out = out.with_name(f"{out.name}-{args.mode}-{args.profile}")
         if args.resolve_out:
             print(out)
             return

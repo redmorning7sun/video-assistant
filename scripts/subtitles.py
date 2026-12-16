@@ -140,7 +140,8 @@ def collect(out, tmp, media, streams, start, end, run, *, fetch=None, catalog=No
         index = stream["index"]
         path = tmp / f"embedded-{index}.srt"
         try:
-            run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", media,
+            timing = ["-copyts"] if stream.get("keep_pts") else []
+            run(["ffmpeg", "-nostdin", "-v", "error", "-y", *timing, "-i", media,
                  "-map", f"0:{index}", "-f", "srt", path], timeout=180)
         except (OSError, RuntimeError) as exc:
             warnings.append(f"内嵌字幕轨 {index} 提取失败。{exc}")

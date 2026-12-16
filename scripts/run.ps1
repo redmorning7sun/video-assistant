@@ -8,7 +8,10 @@ param(
     [ValidateSet('auto', 'top', 'middle', 'bottom', 'full')][string]$SubtitleRegion = 'auto',
     [string]$CookiesFromBrowser,
     [string]$Proxy,
-    [ValidateRange(1, 2147483647)][int]$PlaylistItem
+    [ValidateRange(1, 2147483647)][int]$PlaylistItem,
+    [ValidateSet('watch','quick','deep','learn','verify','reproduce')][string]$Mode = 'watch',
+    [string]$Profile = 'auto',
+    [switch]$Reuse
 )
 $ErrorActionPreference = 'Stop'
 
@@ -78,6 +81,8 @@ if ($End) { $values += "--end=$End" }
 if ($Out) { $values += "--out=$Out" }
 if ($CookiesFromBrowser) { $values += "--cookies-from-browser=$CookiesFromBrowser" }
 if ($Proxy) { $values += "--proxy=$Proxy" }
+$values += @("--mode=$($Mode.ToLowerInvariant())", "--profile=$($Profile.ToLowerInvariant())")
+if ($Reuse) { $values += '--reuse' }
 if ($PlaylistItem) { $values += "--playlist-item=$PlaylistItem" }
 
 $resolved = Invoke-LauncherProbe $python ($values + '--resolve-out')

@@ -18,16 +18,9 @@ Give your AI a video. It can compare frames, audio, and captions to answer quest
 
 This is an open-source skill for AI assistants such as Codex. After installation, type `$video-assistant` and include your request and media. It works with accessible links from Bilibili, YouTube, and other supported sites, as well as local videos, silent screen recordings, GIFs, and audio files.
 
-[Installation](#installation) · [Command examples](#command-examples) · [Follow the v2.1 release candidate](https://github.com/redmorning7sun/video-assistant/pull/1)
+[Installation](#installation) · [Command examples](#command-examples) · [v2.1.0 release notes](https://github.com/redmorning7sun/video-assistant/releases/tag/v2.1.0)
 
-## Six modes in the v2.1 release candidate
-
-[Try the candidate](https://github.com/redmorning7sun/video-assistant/tree/codex/video-evidence-v2-1). These options require the candidate branch. The installation instructions below install main.
-
-```sh
-git clone --branch codex/video-evidence-v2-1 --single-branch https://github.com/redmorning7sun/video-assistant.git video-assistant-rc
-cd video-assistant-rc
-```
+## Six modes in v2.1.0
 
 | Mode | Example request |
 | --- | --- |
@@ -39,6 +32,8 @@ cd video-assistant-rc
 | reproduce | List the steps, prerequisites, and expected results. |
 
 Pass `-Mode deep -Reuse` to the Windows launcher or `--mode deep --reuse` to the Python entry point. Quick mode skips transcription when native captions exist. The last four modes sample up to 72 extra frames around scene changes. Reuse is opt-in and expires after one hour for online sources. External verification and desktop actions depend on the assistant’s tools and permissions.
+
+Run `python scripts/report.py --template OUT`, fill in `OUT/notes.json` following [the skill instructions](./SKILL.md), then run `python scripts/report.py OUT` to validate references and print Markdown.
 
 ## How it works
 
@@ -87,7 +82,7 @@ The sync script copies the skill to `~\.agents\skills\video-assistant` and creat
 ### 2. Check your dependencies
 
 - **Base tools.** Install Python 3.11 or later, FFmpeg, FFprobe, and Git. Online videos also require `yt-dlp`.
-- **Files with an audio track.** The main branch runs transcription even when captions are available. Install `faster-whisper` in a virtual environment and point `VIDEO_ASSISTANT_ASR_PYTHON` to its Python executable. The fallback environments are `~/.cache/video-assistant/whisperx-venv` and `~/.cache/watch/whisperx-venv`. Silent videos and GIFs skip this step.
+- **Files with an audio track.** Quick mode skips transcription when native captions are available. Install `faster-whisper` in a virtual environment and point `VIDEO_ASSISTANT_ASR_PYTHON` to its Python executable. The fallback environments are `~/.cache/video-assistant/whisperx-venv` and `~/.cache/watch/whisperx-venv`. Silent videos and GIFs skip this step.
 - **Optional OCR.** Install `rapidocr_onnxruntime` in a separate environment and set `VIDEO_ASSISTANT_OCR_PYTHON` to its Python executable. The fallback environments are `~/.cache/video-assistant/ocr-venv` and `~/.cache/video-brief/ocr-venv`. Without OCR, you can still inspect caption samples visually.
 
 ### 3. Optional configuration

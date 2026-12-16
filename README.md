@@ -18,16 +18,9 @@ Give your AI a video. It can compare frames, audio, and captions to answer quest
 
 这是给 Codex 等 AI 助手使用的开源技能。安装后用 `$video-assistant` 调用，附上你的要求和素材即可。支持可访问的 B 站、YouTube 等平台链接，也能处理本地视频、无声录屏、GIF 和音频。
 
-[安装指南](#安装与环境依赖) · [命令示例](#常用命令示例) · [查看 v2.1 候选版的开发进度](https://github.com/redmorning7sun/video-assistant/pull/1)
+[安装指南](#安装与环境依赖) · [命令示例](#常用命令示例) · [v2.1.0 正式版发布说明](https://github.com/redmorning7sun/video-assistant/releases/tag/v2.1.0)
 
-## v2.1 候选版的六种模式
-
-[试用候选版](https://github.com/redmorning7sun/video-assistant/tree/codex/video-evidence-v2-1)。以下模式参数仅适用于候选分支。下方常规安装步骤安装的是主分支。
-
-```sh
-git clone --branch codex/video-evidence-v2-1 --single-branch https://github.com/redmorning7sun/video-assistant.git video-assistant-rc
-cd video-assistant-rc
-```
+## v2.1.0 的六种模式
 
 | 模式 | 你可以这样问 |
 | --- | --- |
@@ -39,6 +32,9 @@ cd video-assistant-rc
 | reproduce | 还原操作步骤，列出前提和验收条件。 |
 
 在 Windows 启动器中传 `-Mode deep -Reuse`，或在 Python 入口传 `--mode deep --reuse`。quick 有原生字幕时跳过转写。后四种模式按场景变化最多补取 72 帧。缓存需要显式开启，在线素材最多复用一小时。联网核查和操作执行由具备相应能力与授权的 AI 助手完成。
+
+用 `python scripts/report.py --template OUT` 获取模板，按 [技能说明](./SKILL.md) 填写 `OUT/notes.json`，再用 `python scripts/report.py OUT` 校验引用并输出 Markdown。
+
 
 ---
 
@@ -88,7 +84,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\sync-skill.ps1
 ### 2. 基础运行环境
 
 - **必需**：**Python 3.11+**（支持 3.11–3.15）、**FFmpeg / FFprobe**、**Git**；处理在线链接需要 **yt-dlp**。
-- **处理含音轨的媒体时必需**：包含 `faster-whisper` 的虚拟环境（默认按序查找 `VIDEO_ASSISTANT_ASR_PYTHON` → `~/.cache/video-assistant/whisperx-venv` → 旧版 `~/.cache/watch/whisperx-venv`）。当前主分支即使找到原生字幕，也会对音轨进行转写。无声视频和 GIF 可跳过这一步。
+- **处理含音轨的媒体时必需**：包含 `faster-whisper` 的虚拟环境（默认按序查找 `VIDEO_ASSISTANT_ASR_PYTHON` → `~/.cache/video-assistant/whisperx-venv` → 旧版 `~/.cache/watch/whisperx-venv`）。quick 模式找到原生字幕时可跳过转写。无声视频和 GIF 可跳过这一步。
 - **可选（本地硬字幕 OCR）**：包含 `rapidocr_onnxruntime` 的独立虚拟环境（默认按序查找 `VIDEO_ASSISTANT_OCR_PYTHON` → `~/.cache/video-assistant/ocr-venv` → 旧版 `~/.cache/video-brief/ocr-venv`）；缺失时自动跳过硬字幕对照，仅导出静态采样图。
 
 ### 3. 向后兼容配置（可选 `.env`）
